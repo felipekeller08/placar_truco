@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Placar de Truco — Modo Melê (Firebase)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cardo:wght@400;700&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+  <style>
+    /* ======================= 🎴 MODO MELÊ — visual grandão ======================= */
+    :root{
+      --felt:#0f5e2b; --felt-dark:#0b3b1b;
+      --wood:#6b3e22; --wood-dark:#341d10;
+      --ivory:#f5ead7; --muted:#cbb896; --gold:#d4a017;
+      --ok:#1e8f3a; --bad:#c3342f; --ink:#120b08;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; color:var(--ivory);
+      font-family: Cardo, system-ui, -apple-system, Segoe UI, Roboto, Arial, serif;
+
+      /* Boteco: luzes desfocadas + vinheta + feltro */
+      background:
+        radial-gradient(1200px 800px at 10% -10%, rgba(0,0,0,.5), transparent 60%),
+        radial-gradient(1400px 900px at 110% 0%, rgba(0,0,0,.55), transparent 60%),
+        url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="%23ffd26f" stop-opacity=".18"/><stop offset="100%" stop-color="%23000000" stop-opacity="0"/></radialGradient></defs><rect width="100%" height="100%" fill="transparent"/><circle cx="100" cy="120" r="90" fill="url(%23g)"/><circle cx="520" cy="80" r="120" fill="url(%23g)"/><circle cx="340" cy="520" r="110" fill="url(%23g)"/></svg>') repeat;
+      background-size: auto, auto, 600px 600px;
+    }
+
+    .stage{
+      max-width: 1400px;             /* ficou GRANDÃO */
+      margin: 22px auto 48px;
+      padding: 22px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, var(--wood) 0%, var(--wood-dark) 100%);
+      box-shadow: 0 30px 60px rgba(0,0,0,.6), inset 0 0 0 2px rgba(0,0,0,.5);
+      position:relative;
+    }
+    .cloth{
+      border-radius: 18px;
+      padding: 22px;
+      background:
+        radial-gradient(180px 160px at 20% 25%, rgba(255,255,255,.08), transparent 60%),
+        radial-gradient(220px 180px at 80% 70%, rgba(255,255,255,.06), transparent 60%),
+        linear-gradient(180deg, #17743b 0%, var(--felt-dark) 100%);
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.5), inset 0 0 60px rgba(0,0,0,.55);
+      position:relative;
+      overflow:hidden;
+    }
+    /* vinheta interna */
+    .cloth:after{
+      content:""; position:absolute; inset:0;
+      box-shadow: inset 0 0 200px rgba(0,0,0,.5);
+      pointer-events:none;
+    }
+
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:16px;
+      margin-bottom:16px;
+    }
+    .brand{ display:flex; align-items:center; gap:14px; }
+    .badge{
+      width:44px; height:44px; border-radius:50%;
+      display:grid; place-items:center;
+      background: radial-gradient(circle at 35% 30%, #f7cf6f, #8a5a13);
+      color:#2b1a06; font-family:"UnifrakturCook", cursive; font-size:26px;
+      box-shadow: inset 0 0 0 2px rgba(0,0,0,.35), 0 6px 16px rgba(0,0,0,.45);
+    }
+    .title{
+      font-family:"UnifrakturCook", cursive;
+      font-size: clamp(28px, 4vw, 42px);
+      text-shadow: 0 2px 0 rgba(0,0,0,.5);
+      letter-spacing:.5px;
+    }
+    .header-actions{ display:flex; gap:10px; }
+
+    .tabs{ display:flex; gap:10px; padding:8px; border-radius:14px;
+      background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);}
+    .tab-btn{ border:none; cursor:pointer; border-radius:12px; padding:12px 16px; font-weight:800; color:var(--ivory); background:transparent; }
+    .tab-btn.active{ background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(0,0,0,.3)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);}
+
+    .btn{
+      border:none; cursor:pointer; border-radius:12px; font-weight:900;
+      padding:14px 18px; color:#1c120a; background: var(--gold);
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,.25), 0 8px 18px rgba(0,0,0,.4);
+      transition: transform .06s ease, filter .15s ease;
+      font-size: 16px;
+    }
+    .btn:active{ transform: translateY(1px) scale(.99); }
+    .btn.ghost{ background: transparent; color:var(--ivory); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+    .btn.red{ background: linear-gradient(180deg, #e0554f, #8a201d); color:#fff; }
+    .btn.green{ background: linear-gradient(180deg, #3fc064, #165823); color:#fff; }
+
+    .card{
+      border-radius:18px; padding:18px;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.3));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 16px 32px rgba(0,0,0,.45);
+    }
+
+    .grid{ display:grid; gap:18px; grid-template-columns: 1.1fr 1.6fr; }
+    @media (max-width: 1100px){ .grid{ grid-template-columns: 1fr; } }
+
+    .section-title{ color:var(--muted); text-transform:uppercase; letter-spacing:.14em; font-size:16px; margin-bottom:10px; }
+    .row{ display:flex; gap:12px; flex-wrap:wrap; }
+    .row > *{ flex:1 1 260px; }
+
+    input[type="text"], select{
+      width:100%; padding:14px 16px; border-radius:12px; font-size:16px;
+      color:var(--ivory);
+      border:1px solid rgba(0,0,0,.6);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(0,0,0,.45));
+      outline:none;
+    }
+
+    /* Placar */
+    .scoreboard{ display:grid; gap:18px; grid-template-columns: 1fr auto 1fr; align-items:stretch; }
+    @media (max-width: 880px){ .scoreboard{ grid-template-columns: 1fr; } }
+
+    .player{
+      border-radius:16px; padding:18px; position:relative; overflow:hidden;
+      background:
+        radial-gradient(150px 120px at 25% 25%, rgba(255,255,255,.08), transparent 60%),
+        linear-gradient(180deg, rgba(0,0,0,.28), rgba(0,0,0,.55));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+    }
+    .player:before{ content:""; position:absolute; inset:12px; border:1px dashed rgba(255,255,255,.2); border-radius:14px; pointer-events:none; }
+    .name{ font-weight:900; font-size: clamp(22px, 3vw, 28px); display:flex; align-items:center; gap:8px; }
+    .name:after{ content:"♠"; opacity:.35; font-size:18px; }
+    .score{
+      font-family:"UnifrakturCook", cursive;
+      font-size: clamp(72px, 11vw, 120px);   /* MAIORZÃO */
+      text-align:center; line-height:1; margin:10px 0 14px;
+      text-shadow: 0 3px 0 rgba(0,0,0,.55);
+    }
+    .controls{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+    .controls .btn{ min-width:110px; font-size:18px; }
+
+    .divider{ display:grid; place-items:center; gap:10px; padding:8px 12px; text-align:center; }
+    .vs{ font-weight:900; letter-spacing:.25em; color:var(--muted); font-size:18px; }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:8px 14px; border-radius:999px;
+      background: rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.18); font-weight:800;
+    }
+
+    .winner{
+      margin-top:14px; text-align:center; font-size:18px;
+      background: linear-gradient(180deg, rgba(212,160,23,.28), rgba(0,0,0,.35));
+      border:1px solid rgba(212,160,23,.45); border-radius:12px; padding:12px;
+      font-weight:900; letter-spacing:.5px; box-shadow: inset 0 0 24px rgba(212,160,23,.18);
+    }
+
+    .ranking-list{ display:grid; gap:10px; }
+    .rank-item{
+      display:grid; grid-template-columns: 80px 1fr 120px;
+      align-items:center; gap:14px; padding:12px 14px; border-radius:12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(0,0,0,.35));
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
+      font-size:18px;
+    }
+    .pill{
+      display:inline-grid; place-items:center; height:40px; min-width:62px; border-radius:999px;
+      background: linear-gradient(180deg, rgba(212,160,23,.35), rgba(0,0,0,.45));
+      border:1px solid rgba(212,160,23,.5);
+      color:var(--ivory); font-weight:900;
+    }
+    .muted{ color:var(--muted) }
+    .flower{ font-size:22px; margin-right:6px; }
+    .hidden{ display:none !important; }
+
+    /* Partículas (fichas) */
+    .token{
+      position:absolute; width:20px; height:20px; border-radius:50%;
+      background: radial-gradient(circle at 35% 35%, #ffd26f, #8a5a13);
+      box-shadow: 0 6px 12px rgba(0,0,0,.45), inset 0 0 0 2px rgba(0,0,0,.35);
+      pointer-events:none;
+      transform: translate(-50%, -50%);
+      animation: pop .4s ease-out forwards;
+    }
+    @keyframes pop{
+      from{ transform: translate(-50%, -50%) scale(.6); opacity:.4; }
+      to{   transform: translate(-50%, -50%) scale(1); opacity:1; }
+    }
+
+    /* Rodapé / barra de ações */
+    .footer-note{ color:var(--muted); font-size:14px; text-align:center; margin-top:12px; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <div class="cloth">
+      <header>
+        <div class="brand">
+          <div class="badge">T</div>
+          <div class="title">Placar de Truco — Modo Melê</div>
+        </div>
+        <div class="header-actions">
+          <button id="btnFullscreen" class="btn ghost">Tela cheia</button>
+          <nav class="tabs">
+            <button class="tab-btn active" data-tab="placar">Placar</button>
+            <button class="tab-btn" data-tab="ranking">Ranking</button>
+          </nav>
+        </div>
+      </header>
+
+      <!-- PLACAR -->
+      <section id="tab-placar" class="card">
+        <div class="grid">
+          <!-- Configuração -->
+          <div>
+            <div class="section-title">Configurações</div>
+            <div class="row" style="margin-bottom:10px;">
+              <div>
+                <label class="muted">Jogador A</label>
+                <input id="nameA" type="text" placeholder="Ex.: Vinicius" />
+              </div>
+              <div>
+                <label class="muted">Jogador B</label>
+                <input id="nameB" type="text" placeholder="Ex.: Mateus" />
+              </div>
+            </div>
+            <div class="row" style="margin-bottom:12px;">
+              <div>
+                <label class="muted">Limite de pontos</label>
+                <select id="limit">
+                  <option value="15">15</option>
+                  <option value="24">24</option>
+                  <option value="30" selected>30</option>
+                </select>
+              </div>
+            </div>
+            <div class="row" style="gap:12px;">
+              <button id="btnApply" class="btn">Aplicar nomes e limite</button>
+              <button id="btnReset" class="btn ghost">Zerar partida</button>
+              <button id="btnHardReset" class="btn red">Zerar e limpar nomes</button>
+            </div>
+            <p class="muted" style="margin-top:10px">Preferências ficam salvas neste navegador.</p>
+          </div>
+
+          <!-- Painel Placar -->
+          <div>
+            <div class="section-title">Placar ♠ ♥ ♦ ♣</div>
+            <div class="scoreboard">
+              <!-- A -->
+              <div class="player" id="panelA">
+                <div class="name" id="labelA">Jogador A</div>
+                <div class="score" id="scoreA">0</div>
+                <div class="controls">
+                  <button class="btn green" data-action="plus1" data-player="A">+1</button>
+                  <button class="btn" data-action="flower" data-player="A"><span class="flower">🌸</span> +3</button>
+                  <button class="btn red" data-action="minus1" data-player="A">-1</button>
+                </div>
+              </div>
+
+              <div class="divider">
+                <div class="vs">VS</div>
+                <div class="chip">Até <strong id="limitLabel">30</strong></div>
+              </div>
+
+              <!-- B -->
+              <div class="player" id="panelB">
+                <div class="name" id="labelB">Jogador B</div>
+                <div class="score" id="scoreB">0</div>
+                <div class="controls">
+                  <button class="btn green" data-action="plus1" data-player="B">+1</button>
+                  <button class="btn" data-action="flower" data-player="B"><span class="flower">🌸</span> +3</button>
+                  <button class="btn red" data-action="minus1" data-player="B">-1</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="winnerBanner" class="winner hidden">🎉 Vitória de <span id="winnerName"></span>!</div>
+          </div>
+        </div>
+
+        <!-- Últimos resultados -->
+        <div class="card" style="margin-top:18px;">
+          <div class="section-title">Últimos resultados</div>
+          <div id="recentResults" class="ranking-list"></div>
+        </div>
+      </section>
+
+      <!-- RANKING -->
+      <section id="tab-ranking" class="card hidden">
+        <div class="section-title">Ranking de vencedores</div>
+        <div id="rankingList" class="ranking-list"></div>
+        <p class="muted" style="margin-top:8px;">Vitórias somadas por nome (Realtime Database).</p>
+      </section>
+
+      <p class="footer-note">Modo melê ON — luz de boteco, fichas voando e 🌸 valendo +3.</p>
+    </div>
+  </div>
+
+  <!-- ===================== Firebase + App ===================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import {
+      getDatabase, ref, push, set, onValue, query, orderByChild, limitToLast,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
+
+    // >>> TROQUE PELOS DADOS DO SEU PROJETO
+    const firebaseConfig = {
+    apiKey: "AIzaSyBSAPsG9oRtHTBlQcCsaGr0WV6vujQE_Vw",
+  authDomain: "truco-bf776.firebaseapp.com",
+  databaseURL: "https://truco-bf776-default-rtdb.firebaseio.com",
+  projectId: "truco-bf776",
+  storageBucket: "truco-bf776.firebasestorage.app",
+  messagingSenderId: "114987910082",
+  appId: "1:114987910082:web:b51367d6cbbd609a060c5b"
+    };
+    const app = initializeApp(firebaseConfig);
+    const db  = getDatabase(app);
+
+    /* === Flags melê === */
+    const ENABLE_SFX = true;        // sons (batida/ vitória)
+    const ENABLE_TOKENS = true;     // fichas animadas
+    const TOKENS_PER_POINT = 1;     // quantas fichas por ponto
+
+    /* === Helpers DOM === */
+    const $  = s => document.querySelector(s);
+    const $$ = s => Array.from(document.querySelectorAll(s));
+
+    const nameA = $('#nameA'), nameB = $('#nameB');
+    const labelA = $('#labelA'), labelB = $('#labelB');
+    const scoreAEl = $('#scoreA'), scoreBEl = $('#scoreB');
+    const panelA = $('#panelA'), panelB = $('#panelB');
+    const limitSel = $('#limit'), limitLabel = $('#limitLabel');
+    const btnApply = $('#btnApply'), btnReset = $('#btnReset'), btnHardReset = $('#btnHardReset');
+    const btnFS = $('#btnFullscreen');
+    const winnerBanner = $('#winnerBanner'), winnerNameEl = $('#winnerName');
+    const recentResultsEl = $('#recentResults'), rankingListEl = $('#rankingList');
+    const tabButtons = $$('.tab-btn'), tabPlacar = $('#tab-placar'), tabRanking = $('#tab-ranking');
+
+    let state = {
+      A: { name:'Jogador A', score:0 },
+      B: { name:'Jogador B', score:0 },
+      limit: 30, ended:false
+    };
+
+    /* === Preferências locais === */
+    function loadPrefs(){
+      const p = JSON.parse(localStorage.getItem('truco_prefs') || '{}');
+      if(p.nameA) state.A.name = p.nameA;
+      if(p.nameB) state.B.name = p.nameB;
+      if([15,24,30].includes(p.limit)) state.limit = p.limit;
+      nameA.value = state.A.name; nameB.value = state.B.name; limitSel.value = String(state.limit);
+      renderNamesAndLimit();
+    }
+    function savePrefs(){
+      localStorage.setItem('truco_prefs', JSON.stringify({ nameA:state.A.name, nameB:state.B.name, limit:state.limit }));
+    }
+    function renderNamesAndLimit(){ labelA.textContent=state.A.name; labelB.textContent=state.B.name; limitLabel.textContent=state.limit; }
+    function renderScores(){ scoreAEl.textContent=state.A.score; scoreBEl.textContent=state.B.score; }
+    function disableControls(d){ $$('.controls .btn').forEach(b=> b.disabled=d); btnReset.disabled=false; }
+
+    /* === Fullscreen === */
+    btnFS.addEventListener('click', ()=>{
+      const el = document.documentElement;
+      if(!document.fullscreenElement){ el.requestFullscreen?.(); btnFS.textContent='Sair da tela cheia'; }
+      else { document.exitFullscreen?.(); btnFS.textContent='Tela cheia'; }
+    });
+
+    /* === Áudio “batida na mesa” e “vitória” (WebAudio) === */
+    let audioCtx;
+    function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+    function playThump(){
+      if(!ENABLE_SFX) return;
+      ensureAudio();
+      const ctx = audioCtx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'square'; o.frequency.setValueAtTime(140, ctx.currentTime);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.5, ctx.currentTime+0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.12);
+      o.connect(g).connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime+0.13);
+    }
+    function playWin(){
+      if(!ENABLE_SFX) return;
+      ensureAudio();
+      const ctx = audioCtx;
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type='triangle';
+      o.frequency.setValueAtTime(440, ctx.currentTime);
+      o.frequency.linearRampToValueAtTime(660, ctx.currentTime+0.25);
+      g.gain.setValueAtTime(0.0001, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.6, ctx.currentTime+0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+0.6);
+      o.connect(g).connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime+0.65);
+    }
+
+    /* === Fichas voando === */
+    function spawnTokens(targetEl, n=1){
+      if(!ENABLE_TOKENS) return;
+      const rect = targetEl.getBoundingClientRect();
+      for(let i=0;i<n;i++){
+        const t = document.createElement('div');
+        t.className = 'token';
+        document.body.appendChild(t);
+        // origem: meio da tela (ou botão clicado) — aqui vou do centro top da mesa
+        const ox = window.innerWidth/2 + (Math.random()*100-50);
+        const oy = rect.top - 120 + (Math.random()*40-20);
+        const tx = rect.left + rect.width/2 + (Math.random()*120-60);
+        const ty = rect.top + 90 + (Math.random()*40-20);
+        t.style.left = ox+'px'; t.style.top = oy+'px';
+        t.animate([
+          { transform:`translate(-50%,-50%) scale(.6)`, opacity:.1, offset:0 },
+          { transform:`translate(${tx-ox}px, ${ty-oy}px) scale(1)`, opacity:1, offset:1 }
+        ], { duration: 500+Math.random()*200, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards' }).onfinish = ()=> t.remove();
+      }
+    }
+
+    /* === Jogo === */
+    function resetScores(clear=false){
+      state.A.score=0; state.B.score=0; state.ended=false;
+      winnerBanner.classList.add('hidden');
+      renderScores(); disableControls(false);
+      if(clear){
+        state.A.name='Jogador A'; state.B.name='Jogador B';
+        nameA.value=state.A.name; nameB.value=state.B.name;
+      }
+      renderNamesAndLimit(); savePrefs();
+    }
+    function applyConfig(){
+      state.A.name = (nameA.value||'').trim() || 'Jogador A';
+      state.B.name = (nameB.value||'').trim() || 'Jogador B';
+      state.limit = parseInt(limitSel.value,10) || 30;
+      renderNamesAndLimit(); savePrefs();
+    }
+    function setEnded(winner){
+      state.ended = true; winnerNameEl.textContent = winner;
+      winnerBanner.classList.remove('hidden'); disableControls(true); playWin();
+    }
+    function addPoints(p, n, event){
+      if(state.ended) return;
+      const before = state[p].score;
+      state[p].score = Math.max(0, before + n);
+      renderScores();
+      if(n>0){ playThump(); spawnTokens(p==='A'?panelA:panelB, TOKENS_PER_POINT * n); }
+      if(state[p].score >= state.limit){
+        const winner = state[p].name;
+        const loser  = (p==='A') ? state.B.name : state.A.name;
+        setEnded(winner);
+        saveResult({ winner, loser, limit: state.limit, ts: Date.now() });
+      }
+    }
+
+    /* === Firebase === */
+    function sanitizeKey(s=''){ return s.replace(/[.#$\[\]]/g, '_'); }
+    function saveResult({winner, loser, limit, ts}){
+      const mref = push(ref(db,'matches'));
+      set(mref, { winner, loser, limit, ts });
+      const rref = ref(db, `ranking/${sanitizeKey(winner)}`);
+      runTransaction(rref, cur => (!cur ? { name:winner, wins:1 } : { ...cur, name:winner, wins:(cur.wins||0)+1 }));
+    }
+    function listenRecent(){
+      const q = query(ref(db,'matches'), orderByChild('ts'), limitToLast(10));
+      onValue(q, snap=>{
+        const arr=[]; snap.forEach(c=>arr.push(c.val())); arr.sort((a,b)=> b.ts-a.ts);
+        recentResultsEl.innerHTML = arr.map((m,i)=>{
+          const d=new Date(m.ts); const dd=String(d.getDate()).padStart(2,'0'); const mo=String(d.getMonth()+1).padStart(2,'0'); const yy=d.getFullYear();
+          const hh=String(d.getHours()).padStart(2,'0'); const mm=String(d.getMinutes()).padStart(2,'0');
+          return `<div class="rank-item">
+            <span class="pill">#${i+1}</span>
+            <div><strong>${escapeHTML(m.winner)}</strong> venceu ${escapeHTML(m.loser)} <span class="muted">(${m.limit} pts)</span>
+              <div class="muted" style="font-size:14px">${dd}/${mo}/${yy} ${hh}:${mm}</div></div>
+            <div style="text-align:right;">🏅</div>
+          </div>`;
+        }).join('');
+      });
+    }
+    function listenRanking(){
+      onValue(ref(db,'ranking'), snap=>{
+        const arr=[]; snap.forEach(ch=>{ const v=ch.val(); if(v?.name) arr.push({name:v.name, wins:v.wins||0}); });
+        arr.sort((a,b)=> b.wins-a.wins);
+        rankingListEl.innerHTML = arr.length ? arr.map((r,i)=>`
+          <div class="rank-item">
+            <span class="pill">${i+1}º</span>
+            <div><strong>${escapeHTML(r.name)}</strong></div>
+            <div style="text-align:right;"><strong>${r.wins}</strong> vitórias</div>
+          </div>
+        `).join('') : `<div class="muted">Sem dados ainda.</div>`;
+      });
+    }
+    function escapeHTML(s=''){ return s.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[ch])); }
+
+    /* === Listeners === */
+    btnApply.addEventListener('click', applyConfig);
+    btnReset.addEventListener('click', ()=> resetScores(false));
+    btnHardReset.addEventListener('click', ()=> resetScores(true));
+    limitSel.addEventListener('change', ()=> { state.limit=parseInt(limitSel.value,10); renderNamesAndLimit(); savePrefs(); });
+
+    $$('.controls .btn').forEach(b=>{
+      b.addEventListener('click', e=>{
+        const p=e.currentTarget.getAttribute('data-player');
+        const act=e.currentTarget.getAttribute('data-action');
+        if(act==='plus1') addPoints(p,+1,e);
+        if(act==='minus1') addPoints(p,-1,e);
+        if(act==='flower') addPoints(p,+3,e);
+      });
+    });
+
+    tabButtons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        tabButtons.forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const t=btn.getAttribute('data-tab');
+        tabPlacar.classList.toggle('hidden', t!=='placar');
+        tabRanking.classList.toggle('hidden', t!=='ranking');
+      });
+    });
+
+    // Init
+    loadPrefs(); renderScores(); disableControls(false);
+    listenRecent(); listenRanking();
+  </script>
+
+  <!-- Regras DEV (temporárias):
+  {
+    "rules": { ".read": true, ".write": true }
+  }
+  -->
+</body>
+</html>
